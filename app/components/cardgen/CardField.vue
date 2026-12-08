@@ -7,7 +7,7 @@
 // swap the two cards. Give it a `scope` to turn that on. While a swap is
 // lined up both fields show what they are about to hold, half faded.
 
-import { CARD_MIME } from '~/composables/useCardgen'
+import { CARD_MIME } from '../../composables/useCardgen'
 
 const props = defineProps({
   card: { type: Object, default: null },

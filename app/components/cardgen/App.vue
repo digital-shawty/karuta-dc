@@ -2,8 +2,8 @@
 // The generator's shell: a title row, and whichever step is current.
 // Deliberately spare, since the page it sits on has no site navigation.
 
-import { loadFrameTable } from '~/utils/cardgen/frames'
-import { setPublicBase } from '~/utils/cardgen/images'
+import { loadFrameTable } from '../../utils/cardgen/frames'
+import { setPublicBase } from '../../utils/cardgen/images'
 
 const gen = useCardgen()
 

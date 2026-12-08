@@ -7,7 +7,7 @@
 // is finished they come back. Clicking anywhere outside a finished drawer
 // files it, so the common case needs no button at all.
 
-import { DRAFT } from '~/composables/useCardgen'
+import { DRAFT } from '../../composables/useCardgen'
 
 const gen = useCardgen()
 const editing = ref(null)
@@ -144,7 +144,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
         <div v-for="button in addButtons" :key="button.size" class="group relative">
           <button
             type="button"
-            class="flex w-32 items-center gap-3 text-base font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            class="flex w-32 items-center gap-3 text-[1rem] font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             @click="start(button.size)"
           >
             <span class="grid size-8 shrink-0 place-items-center rounded-full border-2 border-current">

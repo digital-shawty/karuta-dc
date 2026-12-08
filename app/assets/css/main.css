@@ -14,7 +14,7 @@
   --color-canvas: #111111;  /* page background */
   --color-surface: #1a1a1f; /* cards, panels, disabled fills */
   --color-ink: #ffffff;     /* text */
-  --color-accent: #00ffff;  /* highlights, borders, primary buttons */
+  --color-accent: #8b9cff;  /* highlights, borders, primary buttons */
 
   --color-line: #3f3f4a;        /* field and frame borders, secondary buttons */
   --color-muted: #8b8b99;       /* labels, helper text, disabled text */

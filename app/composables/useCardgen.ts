@@ -11,15 +11,15 @@
 import { markRaw } from 'vue'
 import {
   chooseSave, matchupFileName, renderToBlob, winnersFileName, zipBlobs, zipFileName,
-} from '~/utils/cardgen/export'
+} from '../utils/cardgen/export'
 import {
   IMAGE_FORMATS, isImageFile, readImageAsset, released, revokeAsset,
-} from '~/utils/cardgen/images'
-import { buildScene, cardCount, groupSizes, redealCards, slotCount } from '~/utils/cardgen/presets'
-import { refineByReading, toCardImage, wantsOcr } from '~/utils/cardgen/redact'
+} from '../utils/cardgen/images'
+import { buildScene, cardCount, groupSizes, redealCards, slotCount } from '../utils/cardgen/presets'
+import { refineByReading, toCardImage, wantsOcr } from '../utils/cardgen/redact'
 import type {
   CardImage, ImageAsset, Matchup, MatchupSize, Mode, Scene, TeamSize,
-} from '~/utils/cardgen/types'
+} from '../utils/cardgen/types'
 
 export type Step = 'setup' | 'build'
 

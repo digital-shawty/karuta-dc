@@ -6,8 +6,8 @@
 // could be confused with, and a big target beats a small button under a big
 // empty box.
 
-import { backgroundFit } from '~/utils/cardgen/presets'
-import { BACKGROUND } from '~/utils/cardgen/types'
+import { backgroundFit } from '../../utils/cardgen/presets'
+import { BACKGROUND } from '../../utils/cardgen/types'
 
 const gen = useCardgen()
 const input = ref(null)

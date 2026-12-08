@@ -11,9 +11,9 @@
 // which is exactly how the canvas itself is scaled, so they stay registered
 // at any size.
 
-import { CARD_MIME } from '~/composables/useCardgen'
-import { renderScene } from '~/utils/cardgen/render'
-import { CARD } from '~/utils/cardgen/types'
+import { CARD_MIME } from '../../composables/useCardgen'
+import { renderScene } from '../../utils/cardgen/render'
+import { CARD } from '../../utils/cardgen/types'
 
 const props = defineProps({
   scene: { type: Object, default: null },

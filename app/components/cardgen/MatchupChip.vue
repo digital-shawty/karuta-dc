@@ -9,7 +9,7 @@
 // opens the matchup for editing, the same as the pencil below it: the cards
 // are the obvious thing to reach for, and they are a far bigger target.
 
-import { CARD_MIME } from '~/composables/useCardgen'
+import { CARD_MIME } from '../../composables/useCardgen'
 
 const props = defineProps({
   matchup: { type: Object, required: true },

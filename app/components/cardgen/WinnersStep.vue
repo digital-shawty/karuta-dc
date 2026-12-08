@@ -5,7 +5,7 @@
 // the fields read left to right as a podium does, so the mapping below is the
 // only place that reordering lives.
 
-import { WINNERS } from '~/composables/useCardgen'
+import { WINNERS } from '../../composables/useCardgen'
 
 const gen = useCardgen()
 const editing = ref(null)

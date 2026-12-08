@@ -8,7 +8,7 @@
 // Cards here can be dragged onto one another to change which seat they take,
 // which is the same gesture the gallery uses.
 
-import { DRAFT } from '~/composables/useCardgen'
+import { DRAFT } from '../../composables/useCardgen'
 
 const props = defineProps({
   draft: { type: Object, required: true },
@@ -38,7 +38,7 @@ const verb = computed(() => {
   >
     <div class="grid gap-3" :class="sides.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
       <div v-for="(seats, side) in sides" :key="side" class="flex min-w-0 flex-col gap-2">
-        <p v-if="teamSize === 'duos'" class="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+        <p v-if="teamSize === 'duos'" class="text-[calc(0.625rem*var(--text-scale,1))] font-semibold uppercase tracking-[0.14em] text-muted">
           Side {{ side + 1 }}
         </p>
         <CardgenCardField

@@ -7,8 +7,8 @@
 // positioned here as percentages and need no pixel maths to render. Pixels
 // only come into it when converting a drag, which is why the frame's measured
 // width is read at the start of each gesture.
-import { clampRect, defaultRedactions } from '~/utils/cardgen/redact'
-import { CARD } from '~/utils/cardgen/types'
+import { clampRect, defaultRedactions } from '../../utils/cardgen/redact'
+import { CARD } from '../../utils/cardgen/types'
 
 const props = defineProps({
   card: { type: Object, required: true },

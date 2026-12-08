@@ -9,10 +9,10 @@
 // a rank mark under a half-scale team comes out half the size of first place's
 // without anyone doing arithmetic at the call site.
 
-import rank1st from '~/assets/cardgen/marks/rank-1st.svg?raw'
-import rank2nd from '~/assets/cardgen/marks/rank-2nd.svg?raw'
-import rank3rd from '~/assets/cardgen/marks/rank-3rd.svg?raw'
-import vsDefault from '~/assets/cardgen/marks/vs-default.svg?raw'
+import rank1st from '../../assets/cardgen/marks/rank-1st.svg?raw'
+import rank2nd from '../../assets/cardgen/marks/rank-2nd.svg?raw'
+import rank3rd from '../../assets/cardgen/marks/rank-3rd.svg?raw'
+import vsDefault from '../../assets/cardgen/marks/vs-default.svg?raw'
 import type { MarkKind } from './types'
 
 const SOURCES: Record<MarkKind, string> = {
