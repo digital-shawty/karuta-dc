@@ -24,7 +24,7 @@ import { acceptMatch, dropFrames, parseTable, rankCard, RING_LEN, type FrameMatc
 import { decodePng } from './png'
 import { backgroundFit, buildScene, cardCount, groupSizes, layoutFor, redealCards, slotCount } from '~/utils/cardgen/presets'
 import { released } from '~/utils/cardgen/images'
-import { defaultRedactions, fromDetection } from '~/utils/cardgen/redact'
+import { defaultRedactions, fromDetection, mergeBoxes } from '~/utils/cardgen/redact'
 import { BACKGROUND, CARD } from '~/utils/cardgen/types'
 
 let fails = 0
@@ -466,6 +466,16 @@ const edge = detectPills(makeCard([{ x: 92, y: 0, w: 90, h: 20 }]))
 check('a box never leaves the card', edge.top!.x >= 0 && edge.top!.y >= 0
   && edge.top!.x + edge.top!.w <= CARD.w
   && edge.top!.y + edge.top!.h <= CARD.h, true)
+
+// A reading may drop a letter, so it can widen a scanned box but not shrink it.
+const scanned = { x: 100, y: 20, w: 80, h: 16 }
+check('a reading inside a scanned box uncovers nothing',
+  mergeBoxes(scanned, { x: 110, y: 22, w: 40, h: 10 }), [scanned])
+check('an overlapping reading widens the box',
+  mergeBoxes(scanned, { x: 90, y: 22, w: 40, h: 10 }), [{ x: 90, y: 20, w: 90, h: 16 }])
+check('a reading elsewhere adds a box and keeps the first',
+  mergeBoxes(scanned, { x: 10, y: 22, w: 40, h: 10 }), [scanned, { x: 10, y: 22, w: 40, h: 10 }])
+check('no reading leaves the box alone', mergeBoxes(scanned, undefined), [scanned])
 
 // ------------------------------------------------------------ frame table
 

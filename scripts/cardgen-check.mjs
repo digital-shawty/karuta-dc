@@ -11,7 +11,7 @@
 
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -49,4 +49,5 @@ await build({
   }],
 })
 
-await import(out)
+// As a URL, because Windows reads the drive letter of a bare path as a scheme.
+await import(pathToFileURL(out).href)

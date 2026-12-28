@@ -12,7 +12,7 @@
 // The first two finish before the card is shown, so a card is never on
 // screen, and never exportable, with its code showing. Recognising the frame
 // waits on a one-off fetch of the frame library the first time. Reading the
-// text happens afterwards and quietly tightens the boxes if it finds something
+// text happens afterwards and quietly corrects the boxes if it finds something
 // better.
 
 import { detectOnImage } from './detect'
@@ -81,7 +81,24 @@ export function wantsOcr(card: CardImage): boolean {
 }
 
 /**
- * Read the card's text and tighten its boxes.
+ * Settle a box already on the card with one found by reading.
+ *
+ * Nothing already covered is ever uncovered, because a reading can drop a
+ * letter or be wrong outright. Where the two overlap they become one box
+ * around both; where they do not, the card keeps both.
+ */
+export function mergeBoxes(held: Rect, read?: Rect): Rect[] {
+  if (!read) return [held]
+  const x = Math.min(held.x, read.x)
+  const y = Math.min(held.y, read.y)
+  const w = Math.max(held.x + held.w, read.x + read.w) - x
+  const h = Math.max(held.y + held.h, read.y + read.h) - y
+  const overlap = w < held.w + read.w && h < held.h + read.h
+  return overlap ? [{ x, y, w, h }] : [held, read]
+}
+
+/**
+ * Read the card's text and correct its boxes.
  * Returns nothing when there is no improvement to make, so the caller can
  * leave the card alone rather than churning it.
  */
@@ -96,8 +113,10 @@ export async function refineByReading(card: CardImage, img: CanvasImageSource): 
     const [top, bottom] = card.redactions as [Rect, Rect]
     return {
       ...card,
-      redactions: [found.top ?? top, found.bottom ?? bottom],
-      detect: 'ocr',
+      redactions: [...mergeBoxes(top, found.top), ...mergeBoxes(bottom, found.bottom)],
+      // Only called read when both ends were. Otherwise one box is still a
+      // guess, and the editor should go on saying so.
+      detect: found.top && found.bottom ? 'ocr' : card.detect,
     }
     // No mask here: reading the text gives a position, not an outline.
   }

@@ -44,7 +44,7 @@ runner is configured.
 |---|---|
 | `npm run dev` | Dev server, localhost:3000 |
 | `npm run generate` | Static build to `.output/public` (`dist` links to it) |
-| `npm run check:cardgen` | The only automated checks. Run after touching `app/utils/cardgen/`, the frame data or the marks. **Crashes on Windows**, see Known issues |
+| `npm run check:cardgen` | The only automated checks. Run after touching `app/utils/cardgen/`, the frame data or the marks. |
 | `npm run build:frames` | Regenerates the frame library. **macOS only** (uses `sips`) |
 | `npm run build:vs` | Regenerates `vs-default.svg` |
 
@@ -177,8 +177,13 @@ carries 1st/2nd/3rd; the rank SVGs are currently unused. Slot order is always
    card has the right tone where the plates should be. Gives an exact mask.
 2. `pixel`: `detectOnImage` scans for the dark bars. If both are missed the
    result is `fallback`, the generous default boxes.
-3. `ocr`: after a `pixel` or `fallback` result only, runs in the background and
-   swaps in better boxes by card `src`. Currently ineffective, see Known issues.
+3. `ocr`: after a `pixel` or `fallback` result only, reads the text in the
+   background and swaps in the result by card `src`, so `refineLater` must be
+   called after the card is placed in state. `mergeBoxes` only ever adds
+   coverage, since readings can be partial or wrong; `redactions` can therefore
+   hold more than two boxes. `detect` becomes `ocr` only if both ends were read.
+   Tesseract's confidence is ignored on purpose: it scores correct codes at 0
+   for not being words. OCR needs a browser, so the checks do not cover it.
 
 `manual` means the user moved a box: this drops the frame mask, and nothing
 automatic may overwrite it. Stages 1 and 2 finish before a card is shown.
@@ -223,16 +228,12 @@ an ordinary download.
 
 ## Known issues
 
-- **`npm run check:cardgen` fails on Windows** with
-  `ERR_UNSUPPORTED_ESM_URL_SCHEME`: `cardgen-check.mjs` passes a `C:\` path to
-  `import()` where a `file://` URL is needed. The bundle is written before the
-  crash, so run the command and then, from the repo root,
-  `node node_modules/.cache/cardgen-check.mjs`. All checks pass that way.
-- **The OCR stage never improves anything** (found by reading the code, not by
-  running it). `ocr.ts` reads `data.words`, but the installed tesseract.js 7
-  returns only `text` unless `blocks` is requested, and nests words inside
-  blocks. The resulting error is caught in `refineByReading`, so cards just keep
-  their stage 2 boxes, with a console warning. OCR also downloads its worker and
-  language data from the jsDelivr CDN, though the images stay local.
+- **An unrecognised frame can still leave a code uncovered.** Tested on the 10
+  test cards with frame matching bypassed, scan plus OCR fully missed 2 of 20
+  plates, where the scan boxed the wrong thing and the text was not read. The
+  edit modal warns in red unless both ends were read. The real fix for a given
+  card is to add its frame template.
+- OCR downloads its worker and language data from the jsDelivr CDN on first
+  use, so it needs a connection. The images themselves stay local.
 - `layers/cardgen/` and `server/` hold only empty folders and are untracked; the
   live code is in `app/`.

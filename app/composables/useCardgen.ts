@@ -109,9 +109,7 @@ function createStore() {
     const img = new Image()
     img.src = asset.src
     await img.decode()
-    const card = markRaw(await toCardImage(asset, img))
-    if (wantsOcr(card)) refineLater(card)
-    return card
+    return markRaw(await toCardImage(asset, img))
   }
 
   /**
@@ -131,8 +129,13 @@ function createStore() {
     if (draft.value) draft.value = { ...draft.value, cards: draft.value.cards.map(upgrade) }
   }
 
-  /** Kick off a read of the card's text, without holding up the upload. */
+  /**
+   * Kick off a read of the card's text, without holding up the upload.
+   * Called once the card is in its place: the result is swapped in wherever
+   * the card is found, and would be lost if it came back first.
+   */
   function refineLater(card: CardImage) {
+    if (!wantsOcr(card)) return
     void (async () => {
       try {
         const img = new Image()
@@ -223,6 +226,7 @@ function createStore() {
       revokeAsset(next[index])
       next[index] = card
       winnersCards.value = next
+      refineLater(card)
     }
     catch {
       error.value = 'That card could not be read as an image.'
@@ -302,6 +306,7 @@ function createStore() {
       for (const old of released([previous], ownerCards())) revokeAsset(old)
       cards[index] = card
       draft.value = { ...draft.value, cards }
+      refineLater(card)
     }
     catch {
       error.value = 'That card could not be read as an image.'
@@ -438,6 +443,7 @@ function createStore() {
           cards: Array.from({ length: count }, (_, i) => rest[i]),
         }
       }
+      cards.forEach(refineLater)
     }
     catch {
       error.value = 'Those cards could not all be read as images.'
