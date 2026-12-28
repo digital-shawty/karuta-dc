@@ -23,7 +23,7 @@ const gen = useCardgen()
     <Transition name="toast">
       <div
         v-if="gen.toast.value"
-        class="pointer-events-auto flex max-w-xs items-start gap-2.5 rounded-lg border-2 border-danger bg-danger-soft px-3.5 py-2.5 text-sm leading-snug text-ink shadow-lg"
+        class="pointer-events-auto flex max-w-xl items-start gap-2.5 rounded-lg border-2 border-danger bg-danger-soft px-3.5 py-2.5 text-sm leading-snug text-ink shadow-lg"
       >
         <svg
           viewBox="0 0 24 24"

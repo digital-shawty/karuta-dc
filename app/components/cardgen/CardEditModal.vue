@@ -137,7 +137,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       role="dialog"
       aria-modal="true"
       aria-label="Edit card"
-      class="flex max-h-full w-full max-w-md flex-col gap-4 overflow-y-auto rounded-xl bg-surface p-6 text-ink"
+      class="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-xl bg-surface p-6 text-ink"
     >
       <div>
         <h2 class="text-base font-semibold">Cover the code</h2>
@@ -150,9 +150,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         </p>
       </div>
 
+      <!-- Never shrinks: the boxes are placed as fractions of this, so a squashed
+           frame would show them off the code. The dialog scrolls instead. -->
       <div
         ref="frame"
-        class="relative mx-auto w-full max-w-[18rem] touch-none select-none overflow-hidden rounded-lg border border-line"
+        class="relative mx-auto shrink-0 w-full max-w-[18rem] touch-none select-none overflow-hidden rounded-lg border border-line"
         @pointermove="move"
         @pointerup="end"
         @pointercancel="end"
@@ -176,28 +178,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       </div>
 
       <label class="flex items-center gap-2 text-xs text-muted">
-        <input v-model="showBoxes" type="checkbox" class="size-3.5 accent-[color:var(--color-accent)]">
+        <input v-model="showBoxes" type="checkbox" class="size-5 accent-[color:var(--color-accent)]">
         Show the boxes
       </label>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="h-9 rounded-lg border border-line px-3 text-xs font-semibold transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="min-h-9 py-1.5 rounded-lg border border-line px-3 text-xs font-semibold transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           @click="input?.click()"
         >
           Replace image
         </button>
         <button
           type="button"
-          class="h-9 rounded-lg border border-line px-3 text-xs font-semibold transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="min-h-9 py-1.5 rounded-lg border border-line px-3 text-xs font-semibold transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           @click="reset"
         >
           Reset boxes
         </button>
         <button
           type="button"
-          class="ml-auto h-9 rounded-lg bg-accent px-4 text-xs font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          class="ml-auto min-h-9 py-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           @click="emit('close')"
         >
           Done

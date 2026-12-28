@@ -65,23 +65,30 @@ function onDragOver(event, index) {
       class="flex gap-1.5 rounded-lg border-2 bg-surface p-2 transition-colors"
       :class="active ? 'border-accent' : 'border-line'"
     >
-      <img
-        v-for="(card, index) in matchup.cards"
-        :key="index"
-        :src="shown(index)?.src"
-        alt=""
-        draggable="true"
-        :title="active ? '' : 'Click to edit, or drag to swap'"
-        class="h-[5.25rem] w-[3.55rem] cursor-grab rounded-sm object-cover transition-opacity active:cursor-grabbing"
-        :class="isPending(index) && 'opacity-50 outline outline-2 outline-dashed outline-accent'"
-        @pointerdown="dragging = false"
-        @click="onOpen"
-        @dragstart="onDragStart($event, index)"
-        @dragend="gen.endDrag"
-        @dragover="onDragOver($event, index)"
-        @dragleave="gen.leaveSlot(matchup.id, index)"
-        @drop.prevent="gen.dropOn(matchup.id, index)"
-      >
+      <div v-for="(card, index) in matchup.cards" :key="index" class="relative">
+        <img
+          :src="shown(index)?.src"
+          alt=""
+          draggable="true"
+          :title="active ? '' : 'Click to edit, or drag to swap'"
+          class="h-[5.25rem] w-[3.55rem] cursor-grab rounded-sm object-cover transition-opacity active:cursor-grabbing"
+          :class="isPending(index) && 'opacity-50 outline outline-2 outline-dashed outline-accent'"
+          @pointerdown="dragging = false"
+          @click="onOpen"
+          @dragstart="onDragStart($event, index)"
+          @dragend="gen.endDrag"
+          @dragover="onDragOver($event, index)"
+          @dragleave="gen.leaveSlot(matchup.id, index)"
+          @drop.prevent="gen.dropOn(matchup.id, index)"
+        >
+        <!-- Whose card it is. Ringed dark and light so it shows on any art. -->
+        <span
+          v-if="gen.ownerColor(shown(index))"
+          data-owner-dot
+          class="pointer-events-none absolute right-1 top-1 size-3 rounded-full border border-white ring-1 ring-black"
+          :style="{ backgroundColor: gen.ownerColor(shown(index)) }"
+        />
+      </div>
     </div>
 
     <div class="flex gap-1.5">

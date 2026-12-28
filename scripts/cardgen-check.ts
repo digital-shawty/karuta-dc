@@ -22,7 +22,8 @@ import { detectPills } from '~/utils/cardgen/detect'
 import { FRAME_DATA, FRAME_PRINT } from '~/utils/cardgen/frame-data'
 import { acceptMatch, dropFrames, parseTable, rankCard, RING_LEN, type FrameMatch } from '~/utils/cardgen/frames'
 import { decodePng } from './png'
-import { backgroundFit, buildScene, cardCount, groupSizes, layoutFor, redealCards, slotCount } from '~/utils/cardgen/presets'
+import { backgroundFit, buildScene, cardCount, countClashes, groupSizes, layoutFor, redealCards, slotCount } from '~/utils/cardgen/presets'
+import { OWNER_COLORS, OWNER_COLOR_ORDER, settleColors } from '~/utils/cardgen/owners'
 import { released } from '~/utils/cardgen/images'
 import { defaultRedactions, fromDetection, mergeBoxes } from '~/utils/cardgen/redact'
 import { BACKGROUND, CARD } from '~/utils/cardgen/types'
@@ -250,6 +251,72 @@ for (let seed = 1; seed < 400; seed++) {
 check('shuffle reaches many different draws, not a handful', every.size > 50, true)
 
 check('shuffling nothing is harmless', redealCards([], seeded(1)), [])
+
+// Owners are kept from facing themselves. A card here is its owner's name and
+// a number, and one with no name before the number has no owner.
+
+const nameOf = (card: string) => card.replace(/\d+$/, '')
+
+/** The most clashes seen over many shuffles, and whether any card was lost. */
+function worstDeal(groups: string[][], perSide: number) {
+  const rules = { ownerOf: nameOf, perSide }
+  const all = groups.flat().sort().join()
+  let worst = 0
+  let intact = true
+  for (let seed = 1; seed <= 300; seed++) {
+    const dealt = redealCards(groups, seeded(seed), rules)
+    worst = Math.max(worst, countClashes(dealt, rules))
+    intact &&= dealt.flat().sort().join() === all
+      && dealt.every((group, i) => group.length === groups[i]!.length)
+  }
+  return { worst, intact }
+}
+
+check('owners are kept apart in pairs',
+  worstDeal([['a1', 'a2'], ['b1', 'b2'], ['a3', '4']], 1), { worst: 0, intact: true })
+check('owners are kept apart when every place is spoken for',
+  worstDeal([['a1', 'a2'], ['a3', 'a4'], ['b1', 'b2'], ['b3', 'b4']], 1), { worst: 0, intact: true })
+check('owners are kept apart in trios',
+  worstDeal([['a1', 'a2', 'b1'], ['b2', 'c1', 'c2'], ['a3', 'b3']], 1), { worst: 0, intact: true })
+check('duos can be teammates but not opponents',
+  worstDeal([['a1', 'b1', 'a2', 'b2'], ['a3', 'b3', 'a4', 'b4']], 2), { worst: 0, intact: true })
+check('one clash too many is one clash, not more',
+  worstDeal([['a1', 'a2'], ['a3', 'a4'], ['b1', 'c1']], 1), { worst: 1, intact: true })
+check('cards with no owner never clash',
+  worstDeal([['1', '2'], ['3', '4']], 1), { worst: 0, intact: true })
+check('owner names ignore capitals and spaces',
+  countClashes([['Ali  B1', ' ali b2']], { ownerOf: nameOf, perSide: 1 }), 1)
+
+const apart = new Set<string>()
+for (let seed = 1; seed < 400; seed++) {
+  apart.add(redealCards([['a1', 'a2'], ['b1', 'b2'], ['c1', 'c2']], seeded(seed),
+    { ownerOf: nameOf, perSide: 1 }).map(group => group.join('')).join('|'))
+}
+check('keeping owners apart still leaves many different draws', apart.size > 50, true)
+
+// Colours follow owners, and no two owners may ever share one.
+
+const [firstColor, secondColor] = OWNER_COLOR_ORDER
+check('every colour in the grid is different, and all are handed out',
+  [new Set(OWNER_COLORS.flat()).size, new Set(OWNER_COLOR_ORDER).size, OWNER_COLOR_ORDER.length], [80, 80, 80])
+check('colours start at the right of the bright row and end on the greys',
+  [firstColor, secondColor, OWNER_COLOR_ORDER.at(-1)], ['#ff00ff', '#9900ff', '#000000'])
+check('a new owner gets the next free colour',
+  settleColors({ ali: firstColor! }, new Set(['ali', 'bo']), '', 'bo'), { ali: firstColor, bo: secondColor })
+check('a name keeps its colour while it is typed',
+  settleColors({ al: '#00ff00' }, new Set(['ali']), 'al', 'ali'), { ali: '#00ff00' })
+check('matching an existing owner takes their colour and frees the old one',
+  settleColors({ ali: '#00ff00', al: firstColor! }, new Set(['ali']), 'al', 'ali'), { ali: '#00ff00' })
+check('leaving a shared name does not take its colour along',
+  settleColors({ ali: firstColor! }, new Set(['ali', 'alis']), 'ali', 'alis'), { ali: firstColor, alis: secondColor })
+check('an owner with no cards left gives their colour up',
+  settleColors({ ali: firstColor! }, new Set(['bo']), '', 'bo'), { bo: firstColor })
+let crowd: Record<string, string> = {}
+for (let n = 0; n < 81; n++) {
+  crowd = settleColors(crowd, new Set([...Object.keys(crowd), `o${n}`]), '', `o${n}`)
+}
+check('past the last colour an owner goes without rather than sharing',
+  [Object.keys(crowd).length, new Set(Object.values(crowd)).size], [80, 80])
 
 // ---------------------------------------------------------------- releasing
 //

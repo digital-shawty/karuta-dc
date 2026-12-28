@@ -15,12 +15,15 @@ const props = defineProps({
   /** Which collection this field belongs to. Omit to leave dragging off. */
   scope: { type: String, default: '' },
   index: { type: Number, default: 0 },
+  /** Ask who owns the card. Only useful where cards can be shuffled. */
+  askOwner: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['file', 'edit', 'clear'])
 
 const gen = useCardgen()
 const input = ref(null)
+const ownerId = useId()
 const over = ref(false)
 
 const pending = computed(() =>
@@ -91,7 +94,7 @@ function onDrop(event) {
     <div class="relative">
       <button
         type="button"
-        class="flex h-11 w-full items-center gap-2 rounded-lg border px-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        class="flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         :class="[
           card ? 'border-solid border-line bg-surface' : 'border-2 border-dashed border-line/80 bg-surface/60',
           (over || pending) && 'border-accent bg-accent/5',
@@ -113,7 +116,7 @@ function onDrop(event) {
           @dragend="gen.endDrag"
           @click.stop="activate"
         >
-        <span class="min-w-0 flex-1 truncate" :class="card ? 'text-ink' : 'text-muted'">
+        <span class="min-w-0 flex-1 py-1 leading-tight" :class="card ? 'text-ink' : 'text-muted'">
           {{ card ? 'Edit image' : 'Browse or drag image here' }}
         </span>
       </button>
@@ -137,6 +140,25 @@ function onDrop(event) {
         class="sr-only"
         @change="onPick"
       >
+    </div>
+
+    <!-- Saved on every keystroke: clicking Shuffle files the matchup and takes
+         this field away before a change event would fire. The input drops below
+         its label when the column is too narrow for both. -->
+    <div v-if="askOwner && card" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <label :for="ownerId" class="whitespace-nowrap text-xs text-muted">Owner (Optional):</label>
+      <div class="flex min-w-40 flex-1 items-center gap-2">
+        <input
+          :id="ownerId"
+          type="text"
+          maxlength="60"
+          autocomplete="off"
+          :value="gen.ownerOf(card)"
+          class="min-h-9 w-0 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          @input="gen.setOwner(card, $event.target.value)"
+        >
+        <CardgenOwnerColor :card="card" />
+      </div>
     </div>
   </div>
 </template>

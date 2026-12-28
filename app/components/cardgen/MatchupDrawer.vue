@@ -33,12 +33,12 @@ const verb = computed(() => {
 
 <template>
   <div
-    class="flex flex-col gap-3 rounded-lg border-2 bg-canvas/60 p-3"
+    class="@container flex flex-col gap-3 rounded-lg border-2 bg-canvas/60 p-3"
     :class="draft.editing ? 'border-accent' : 'border-line'"
   >
-    <div class="grid gap-3" :class="sides.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
+    <div class="grid gap-3" :class="sides.length === 3 ? '@2xl:grid-cols-3' : '@md:grid-cols-2'">
       <div v-for="(seats, side) in sides" :key="side" class="flex min-w-0 flex-col gap-2">
-        <p v-if="teamSize === 'duos'" class="text-[calc(0.625rem*var(--text-scale,1))] font-semibold uppercase tracking-[0.14em] text-muted">
+        <p v-if="teamSize === 'duos'" class="text-[calc(0.625rem*var(--text-scale))] font-semibold uppercase tracking-[0.14em] text-muted">
           Side {{ side + 1 }}
         </p>
         <CardgenCardField
@@ -47,6 +47,7 @@ const verb = computed(() => {
           :card="draft.cards[slot]"
           :scope="DRAFT"
           :index="slot"
+          ask-owner
           @file="emit('file', slot, $event)"
           @edit="emit('edit', slot)"
           @clear="emit('clear', slot)"
@@ -57,7 +58,7 @@ const verb = computed(() => {
     <button
       type="button"
       :disabled="!ready"
-      class="h-10 rounded-lg text-xs font-semibold uppercase tracking-[0.12em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      class="min-h-10 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-[0.12em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       :class="ready
         ? 'bg-accent text-canvas hover:opacity-90'
         : 'cursor-not-allowed bg-surface text-muted'"
@@ -68,7 +69,7 @@ const verb = computed(() => {
 
     <button
       type="button"
-      class="h-10 rounded-lg border border-danger bg-danger-soft text-xs font-semibold uppercase tracking-[0.12em] text-danger transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+      class="min-h-10 py-1.5 rounded-lg border border-danger bg-danger-soft text-xs font-semibold uppercase tracking-[0.12em] text-danger transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
       @click="emit('delete')"
     >
       Delete

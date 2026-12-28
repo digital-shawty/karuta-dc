@@ -91,8 +91,14 @@ function onBackground(event) {
  * is nothing to file yet and closing it would throw away the cards already
  * picked. Modals sit outside the column in the DOM but are plainly part of
  * it, so they are excluded too.
+ *
+ * A press on a button waits for its click. Filing closes the drawer, which
+ * can move the button out from under the pointer, and the click would miss.
+ * Listening on the way down still files the matchup before the button acts.
  */
 function onOutside(event) {
+  const button = event.target.closest?.('button:not(:disabled)')
+  if (Boolean(button) !== (event.type === 'click')) return
   if (!gen.draft.value || !gen.draftReady.value) return
   if (editing.value !== null || confirming.value) return
   if (builderBox.value?.contains(event.target)) return
@@ -107,8 +113,14 @@ function clearAll() {
   gen.clearAll()
 }
 
-onMounted(() => document.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
+onMounted(() => {
+  document.addEventListener('pointerdown', onOutside)
+  document.addEventListener('click', onOutside, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutside)
+  document.removeEventListener('click', onOutside, true)
+})
 </script>
 
 <template>
@@ -144,7 +156,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
         <div v-for="button in addButtons" :key="button.size" class="group relative">
           <button
             type="button"
-            class="flex w-32 items-center gap-3 text-[1rem] font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            class="flex w-36 items-center gap-3 text-base font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             @click="start(button.size)"
           >
             <span class="grid size-8 shrink-0 place-items-center rounded-full border-2 border-current">
@@ -155,7 +167,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
             {{ button.label }}
           </button>
           <span
-            class="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap text-xs text-muted/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            class="pointer-events-none absolute left-full max-sm:hidden top-1/2 ml-2 w-40 -translate-y-1/2 text-xs leading-tight text-muted/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
           >
             {{ button.hint }}
           </span>
@@ -193,7 +205,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
           Matchups you add will collect here.
         </p>
 
-        <p v-if="gen.matchups.value.length" class="pt-3 text-center text-xs text-muted/70">
+        <p v-if="gen.matchups.value.length" class="mt-3 text-center text-xs text-muted/70 max-xl:min-h-[2lh]">
           {{ hint || GALLERY_HINT }}
         </p>
       </div>
@@ -205,7 +217,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
           <button
             type="button"
             :disabled="!gen.versusReady.value"
-            class="h-11 w-28 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+            class="min-h-11 min-w-28 px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
             :class="gen.versusReady.value
               ? 'bg-danger text-white hover:opacity-90'
               : 'cursor-not-allowed bg-surface text-muted'"
@@ -218,11 +230,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
           <button
             type="button"
             :disabled="!gen.versusReady.value"
-            class="h-11 w-32 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            class="min-h-11 min-w-32 px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             :class="gen.versusReady.value
               ? 'bg-line text-ink hover:opacity-90'
               : 'cursor-not-allowed bg-surface text-muted'"
-            v-on="hintOn('Randomize order of all cards')"
+            v-on="hintOn('Randomize cards, keeping owners apart')"
             @click="gen.shuffleMatchups"
           >
             Shuffle
@@ -231,7 +243,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
           <button
             type="button"
             :disabled="!gen.versusReady.value || gen.busy.value"
-            class="h-11 w-40 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            class="min-h-11 min-w-40 px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             :class="gen.versusReady.value && !gen.busy.value
               ? 'bg-accent text-canvas hover:opacity-90'
               : 'cursor-not-allowed bg-surface text-muted'"

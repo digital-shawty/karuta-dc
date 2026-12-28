@@ -42,6 +42,15 @@ function toggle() {
         :class="isSecond ? 'left-[2.4375rem] bg-surface' : 'left-1.5 bg-ink'"
       />
     </span>
-    <span class="whitespace-nowrap text-[1.3125rem] font-semibold uppercase tracking-[0.18em]">{{ label }}</span>
+    <!-- Both labels are laid out, one unseen, so switching never changes the
+         width and a centred switch stays where it is. -->
+    <span class="grid whitespace-nowrap text-left text-[calc(1.3125rem*var(--text-scale))] font-semibold uppercase tracking-[0.18em] max-sm:tracking-normal">
+      <span
+        v-for="option in options"
+        :key="option"
+        class="col-start-1 row-start-1"
+        :class="option !== modelValue && 'invisible'"
+      >{{ labels[option] }}</span>
+    </span>
   </button>
 </template>

@@ -11,6 +11,17 @@
   --font-sans: "Turret Road", ui-sans-serif, system-ui, sans-serif;
   --font-tab: "Bitcount Prop Single", ui-monospace, monospace;
 
+  /*
+    Every text size is its usual value times --text-scale, which is set once
+    below. One-off sizes in a class multiply by it too.
+  */
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-sm: calc(0.875rem * var(--text-scale));
+  --text-base: calc(1rem * var(--text-scale));
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-xl: calc(1.25rem * var(--text-scale));
+  --text-2xl: calc(1.5rem * var(--text-scale));
+
   --color-canvas: #111111;  /* page background */
   --color-surface: #1a1a1f; /* cards, panels, disabled fills */
   --color-ink: #ffffff;     /* text */
@@ -39,7 +50,25 @@
     color-scheme: dark;
   }
 
+  /*
+    With the browser's caret browsing on (F7), clicking any text puts a
+    blinking bar in it, which makes labels look typable. Only real fields
+    show one.
+  */
+  body {
+    font-size: var(--text-base);
+    caret-color: transparent;
+  }
+
+  input,
+  textarea {
+    caret-color: auto;
+  }
+
   :root {
+    /* How large all text is, against the sizes the site was first drawn at. */
+    --text-scale: 2;
+
     /*
       How tall a tool's preview may grow. Nothing caps the generator's width
       any more, so on a wide monitor a 16:9 canvas would otherwise come out

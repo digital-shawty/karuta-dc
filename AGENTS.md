@@ -72,12 +72,14 @@ app/
     MatchupDrawer.vue      card fields for the matchup being built or edited
     MatchupChip.vue        one gallery entry
     CardField.vue          one browse/drop/drag slot
+    OwnerColor.vue         owner colour square and its picker grid
     CanvasPreview.vue      live preview plus per-slot drag handles
     CardEditModal.vue      move/resize the redaction boxes by hand
     ConfirmModal, Toast, Toggle
   utils/cardgen/           framework-free logic
     types.ts               shared types; CARD, UNIT, BACKGROUND constants
     presets.ts             the six layouts, buildScene, dealing and shuffling
+    owners.ts              owner colours: the grid, hand-out order, settleColors
     render.ts              renderScene, the only drawing path
     redact.ts              orchestrates the masking pipeline
     frames.ts              stage 1: frame matching
@@ -117,9 +119,15 @@ and `app/assets/cardgen/marks/README.md`.
 - *Multi* takes many files and deals them into matchups, using as few trios as
   possible. Leftovers open as a half-filled pair draft.
 - Clicking outside the builder column commits a complete draft; an incomplete
-  one is left open. The drawer's Delete removes the whole matchup when editing.
-- *Shuffle* redeals every card across the existing matchup shapes. *Clear*
-  asks for confirmation first.
+  one is left open. Buttons commit it on click rather than on press, because
+  closing the drawer moves them. The drawer's Delete removes the whole matchup when editing.
+- *Shuffle* redeals every card across the existing matchup shapes, keeping
+  cards with the same owner off opposing sides (duos teammates may share one).
+  If that is impossible it uses the fewest clashes it finds and shows a toast.
+  Only Shuffle looks at owners; dealing a *Multi* upload and dragging do not.
+- Each filled field in the drawer has an optional *Owner* name and a colour,
+  shown as a dot on the gallery chips only, never in the preview or exports. *Clear* asks for
+  confirmation first.
 - *Download* gives a PNG for one matchup, a zip for several. Each chip can also
   download on its own.
 
@@ -136,6 +144,15 @@ so templates use `gen.foo.value`. Assets are `markRaw`: replace card objects and
 arrays, never mutate them. File type checks belong in the store (`accepts`), so
 picking and dropping behave alike. `toast` is for rejected files; `error` is
 for failed work.
+
+**Owners** are in a map in the store keyed by card `src`, not on `CardImage`, so
+they survive mask upgrades and edits; use `ownerOf`/`setOwner`. They apply as
+typed, not when the draft is committed. A replaced image has a new `src` and so
+starts with no owner. Names compare through `ownerKey` (case and spacing
+ignored). The separation is in `redealCards` in `presets.ts`.
+Colours are held per owner (by `ownerKey`), never shared, and freed lazily: read
+them through `ownerColor`/`colorHolders`, not the raw map. Greys are handed out
+last on purpose, though they are first in the grid.
 
 **Object URLs.** Each asset owns one. Call `revokeAsset` when dropping an asset,
 exactly once. Because cards move between slots, decide what to free with
@@ -205,6 +222,9 @@ an ordinary download.
 - Comments explain *why*, in full sentences. Match that.
 - Use the colour tokens in `main.css` (`canvas`, `surface`, `ink`, `accent`,
   `line`, `muted`, `danger`, `danger-soft`), not raw colours. Dark theme only.
+- All text is scaled by `--text-scale` in `main.css` (now 2). Use the `text-*`
+  classes, or multiply a one-off size by it, and give boxes around text
+  `min-h`/`min-w` and padding rather than fixed sizes.
 - Generator code uses **relative imports, not `~/`**, so it can be reused by
   another site. Keep it portable.
 - Keep browser APIs out of module top level in `utils/cardgen/`: the checks

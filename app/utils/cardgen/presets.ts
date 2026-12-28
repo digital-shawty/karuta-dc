@@ -165,13 +165,121 @@ export function groupSizes(teamSize: TeamSize, count: number): {
  * is the point of the button: the matchups themselves are rebuilt, not merely
  * reordered, which would leave every pairing exactly as it was.
  *
+ * Given owners, it then trades cards about until nobody faces their own; see
+ * `separateOwners`.
+ *
  * Generic and given its own source of randomness, so the checks can run it
  * on known numbers and see where each one ended up.
  */
 export function redealCards<T>(
   groups: readonly (readonly T[])[],
   random: () => number = Math.random,
+  owners?: Owners<T>,
 ): T[][] {
+  const first = dealOnce(groups, random)
+  if (!owners) return first
+
+  // A deal can get stuck a trade short of a clean one, so a few fresh ones
+  // are tried before settling for the fewest clashes seen.
+  let best = separateOwners(first, owners, random)
+  let fewest = countClashes(best, owners)
+  for (let i = 0; i < 20 && fewest > 0; i++) {
+    const next = separateOwners(dealOnce(groups, random), owners, random)
+    const clashes = countClashes(next, owners)
+    if (clashes < fewest) [best, fewest] = [next, clashes]
+  }
+  return best
+}
+
+/** Who owns each card, and how many cards sit side by side as one team. */
+export interface Owners<T> {
+  ownerOf: (card: T) => string | undefined
+  perSide: number
+}
+
+/** Names are typed by hand, so capitals and stray spaces do not count. */
+export function ownerKey(name: string | undefined): string {
+  return (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/** Pairs of cards in one matchup with the same owner on opposing sides. */
+function clashesIn<T>(group: readonly T[], { ownerOf, perSide }: Owners<T>): number {
+  const keys = group.map(card => ownerKey(ownerOf(card)))
+  let clashes = 0
+  for (let a = 0; a < keys.length; a++) {
+    if (!keys[a]) continue
+    for (let b = a + 1; b < keys.length; b++) {
+      // Teammates may share an owner: they are not facing each other.
+      const opposed = Math.floor(a / perSide) !== Math.floor(b / perSide)
+      if (opposed && keys[a] === keys[b]) clashes++
+    }
+  }
+  return clashes
+}
+
+export function countClashes<T>(groups: readonly (readonly T[])[], owners: Owners<T>): number {
+  return groups.reduce((sum, group) => sum + clashesIn(group, owners), 0)
+}
+
+/**
+ * Trade cards until no owner faces themselves, or no more can be done.
+ *
+ * Starts from a random deal and moves only what clashes, so the draw stays
+ * as random as the owners allow. Each step takes one clashing card and makes
+ * the best trade open to it, ties broken at random. Even trades are allowed,
+ * because the way out of a clash can take two of them.
+ */
+function separateOwners<T>(
+  dealt: readonly (readonly T[])[],
+  owners: Owners<T>,
+  random: () => number,
+): T[][] {
+  const groups = dealt.map(group => group.slice())
+  const seats = groups.flatMap((group, g) => group.map((_, i) => ({ g, i })))
+  const pick = <V>(from: V[]): V => from[Math.floor(random() * from.length)]!
+
+  const trade = (a: { g: number, i: number }, b: { g: number, i: number }) => {
+    const held = groups[a.g]![a.i]!
+    groups[a.g]![a.i] = groups[b.g]![b.i]!
+    groups[b.g]![b.i] = held
+  }
+  const cost = (a: number, b: number) =>
+    clashesIn(groups[a]!, owners) + (a === b ? 0 : clashesIn(groups[b]!, owners))
+
+  let best = groups.map(group => group.slice())
+  let fewest = countClashes(groups, owners)
+
+  for (let step = 0; step < seats.length + 50 && fewest > 0; step++) {
+    const clashing = seats.filter(({ g, i }) => {
+      const group = groups[g]!
+      const key = ownerKey(owners.ownerOf(group[i]!))
+      const side = Math.floor(i / owners.perSide)
+      return key && group.some((card, j) =>
+        Math.floor(j / owners.perSide) !== side && ownerKey(owners.ownerOf(card)) === key)
+    })
+    const from = pick(clashing)
+
+    let gain = -Infinity
+    let options: typeof seats = []
+    for (const to of seats) {
+      if (to === from) continue
+      const before = cost(from.g, to.g)
+      trade(from, to)
+      const saved = before - cost(from.g, to.g)
+      trade(from, to)
+      if (saved > gain) [gain, options] = [saved, [to]]
+      else if (saved === gain) options.push(to)
+    }
+    trade(from, pick(options))
+
+    const clashes = countClashes(groups, owners)
+    if (clashes < fewest) [best, fewest] = [groups.map(group => group.slice()), clashes]
+  }
+  return best
+}
+
+/** Shuffle the lot and cut it back into the same shapes. */
+function dealOnce<T>(groups: readonly (readonly T[])[], random: () => number): T[][] {
   const pile = groups.flat()
   for (let i = pile.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))

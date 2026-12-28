@@ -15,7 +15,10 @@ import {
 import {
   IMAGE_FORMATS, isImageFile, readImageAsset, released, revokeAsset,
 } from '../utils/cardgen/images'
-import { buildScene, cardCount, groupSizes, redealCards, slotCount } from '../utils/cardgen/presets'
+import { settleColors } from '../utils/cardgen/owners'
+import {
+  buildScene, cardCount, countClashes, groupSizes, ownerKey, redealCards, slotCount,
+} from '../utils/cardgen/presets'
 import { refineByReading, toCardImage, wantsOcr } from '../utils/cardgen/redact'
 import type {
   CardImage, ImageAsset, Matchup, MatchupSize, Mode, Scene, TeamSize,
@@ -62,6 +65,16 @@ function createStore() {
   const matchups = ref<Matchup[]>([])
   const draft = ref<Draft | null>(null)
 
+  /**
+   * Who owns each card, by the card's `src`.
+   * Kept beside the cards rather than on them: `src` is unique to an upload
+   * and survives every edit, so the name follows the card through swaps and
+   * mask upgrades, and typing one does not redraw the preview.
+   */
+  const owners = ref<Record<string, string>>({})
+  /** Each owner's colour, by `ownerKey`. Names nobody holds may linger. */
+  const ownerColors = ref<Record<string, string>>({})
+
   const busy = ref(false)
   const progress = ref('')
   const error = ref('')
@@ -89,6 +102,7 @@ function createStore() {
     toast.value = ''
   }
 
+  const OWNERS_CLASH = 'Some cards with the same owner still face each other: they could not all be kept apart'
   const NOT_AN_IMAGE = `Please insert valid image file (${IMAGE_FORMATS})`
 
   /**
@@ -399,6 +413,61 @@ function createStore() {
     clearMatchups()
   }
 
+  // ----------------------------------------------------------------- owners
+
+  function ownerOf(card: CardImage | undefined): string {
+    return (card && owners.value[card.src]) ?? ''
+  }
+
+  /** Every owner on a card in the gallery or the draft: key, then name. */
+  const liveOwners = computed(() => {
+    const live = new Map<string, string>()
+    for (const cards of [...matchups.value.map(m => m.cards), draft.value?.cards ?? []]) {
+      for (const card of cards) {
+        const name = ownerOf(card).trim()
+        const key = ownerKey(name)
+        if (key && !live.has(key)) live.set(key, name)
+      }
+    }
+    return live
+  })
+
+  /**
+   * Name a card's owner, and see that they have a colour.
+   * Colours nobody holds any more are given up here and when one is picked,
+   * rather than at each of the many places a card can be dropped.
+   */
+  function setOwner(card: CardImage, name: string) {
+    const from = ownerKey(ownerOf(card))
+    owners.value[card.src] = name
+    ownerColors.value = settleColors(
+      ownerColors.value, new Set(liveOwners.value.keys()), from, ownerKey(name))
+  }
+
+  function ownerColor(card: CardImage | undefined): string | undefined {
+    const key = ownerKey(ownerOf(card))
+    return key ? ownerColors.value[key] : undefined
+  }
+
+  /** Which colours this card's owner cannot have, and who has them. */
+  function colorHolders(card: CardImage): Record<string, string> {
+    const own = ownerKey(ownerOf(card))
+    const held: Record<string, string> = {}
+    for (const [key, name] of liveOwners.value) {
+      const color = ownerColors.value[key]
+      if (color && key !== own) held[color] = name
+    }
+    return held
+  }
+
+  /** Change an owner's colour, on every card of theirs. */
+  function setOwnerColor(card: CardImage, color: string) {
+    const key = ownerKey(ownerOf(card))
+    if (!key || colorHolders(card)[color]) return
+    const kept = settleColors(ownerColors.value, new Set(liveOwners.value.keys()))
+    ownerColors.value = { ...kept, [key]: color }
+  }
+
   // ------------------------------------------------------------------ multi
   //
   // One pile of files in, a gallery of matchups out. Trios are used only
@@ -461,6 +530,9 @@ function createStore() {
    * dealt out across the gallery again, so who faces whom is decided afresh.
    * The shapes are kept: a trio is still a trio, and the chips stay where
    * they are, since it is their contents that changed.
+   *
+   * Cards with the same owner are kept off opposing sides. Where there are
+   * too many of them for that, the deal still goes ahead and says so.
    */
   function shuffleMatchups() {
     if (!matchups.value.length) return
@@ -470,8 +542,12 @@ function createStore() {
     // Dropped first, while what it owns still lines up with the gallery.
     if (draft.value?.editing) cancelDraft()
 
-    const dealt = redealCards(matchups.value.map(entry => entry.cards))
+    const rules = { ownerOf, perSide: teamSize.value === 'duos' ? 2 : 1 }
+    const dealt = redealCards(matchups.value.map(entry => entry.cards), Math.random, rules)
     matchups.value = matchups.value.map((entry, i) => ({ ...entry, cards: dealt[i]! }))
+
+    if (countClashes(dealt, rules) > 0) flash(OWNERS_CLASH)
+    else if (toast.value === OWNERS_CLASH) dismissToast()
   }
 
   // ------------------------------------------------------------- reordering
@@ -692,6 +768,11 @@ function createStore() {
     commitDraft,
     removeMatchup,
     clearAll,
+    ownerOf,
+    setOwner,
+    ownerColor,
+    colorHolders,
+    setOwnerColor,
     addMulti,
     shuffleMatchups,
     beginDrag,

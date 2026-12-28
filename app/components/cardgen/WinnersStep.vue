@@ -33,8 +33,8 @@ async function replace(file) {
   <section class="flex w-full flex-col gap-6 rounded-2xl bg-surface p-6 md:p-8">
     <CardgenCanvasPreview :scene="gen.winnersScene.value" :scope="WINNERS" />
 
-    <div class="grid gap-4 sm:grid-cols-3">
-      <div v-for="group in groups" :key="group.label" class="flex flex-col gap-2">
+    <div class="grid gap-4 lg:grid-cols-3">
+      <div v-for="group in groups" :key="group.label" class="flex min-w-0 flex-col gap-2">
         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
           {{ group.label }}
         </p>
@@ -57,7 +57,7 @@ async function replace(file) {
       <button
         type="button"
         :disabled="!gen.winnersReady.value || gen.busy.value"
-        class="h-11 w-44 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        class="min-h-11 min-w-44 px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         :class="gen.winnersReady.value && !gen.busy.value
           ? 'bg-accent text-canvas hover:opacity-90'
           : 'cursor-not-allowed bg-surface text-muted'"

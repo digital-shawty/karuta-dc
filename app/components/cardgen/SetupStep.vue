@@ -43,7 +43,12 @@ function onDrop(event) {
 <template>
   <section class="flex w-full flex-col gap-8 rounded-2xl bg-surface p-6 md:p-10">
     <!-- The switches centre against the background beside them, not its top edge. -->
-    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center">
+    <!--
+      The background's column stops at the preview's own widest, and the
+      switches get all that is left, centred. The gap matches the panel's
+      padding, so they sit midway between the picture and the panel's edge.
+    -->
+    <div class="grid gap-10 lg:grid-cols-[minmax(0,calc(var(--preview-max-h)*5/3))_minmax(24rem,1fr)] lg:items-center">
       <div class="flex flex-col items-center gap-3">
         <button
           type="button"
@@ -77,7 +82,7 @@ function onDrop(event) {
         <button
           v-if="gen.background.value"
           type="button"
-          class="h-11 rounded-lg border-2 border-dashed border-line/80 bg-surface/60 px-5 text-sm text-muted transition-colors hover:border-accent hover:bg-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="min-h-11 py-1.5 rounded-lg border-2 border-dashed border-line/80 bg-surface/60 px-5 text-sm text-muted transition-colors hover:border-accent hover:bg-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           @click="input?.click()"
         >
           Replace background
@@ -101,20 +106,22 @@ function onDrop(event) {
         </div>
       </div>
 
-      <div class="flex flex-col gap-5">
-        <CardgenToggle
-          :model-value="gen.mode.value"
-          :options="['versus', 'winners']"
-          :labels="{ versus: 'Versus', winners: 'Winners' }"
-          @update:model-value="gen.setMode"
-        />
-        <CardgenToggle
-          :model-value="gen.teamSize.value"
-          :options="['singles', 'duos']"
-          :labels="{ singles: 'Singles', duos: 'Duos' }"
-          @update:model-value="gen.setTeamSize"
-        />
-        <p class="text-xs leading-relaxed text-muted">
+      <div class="flex flex-col items-center gap-5">
+        <div class="flex flex-col gap-5">
+          <CardgenToggle
+            :model-value="gen.mode.value"
+            :options="['versus', 'winners']"
+            :labels="{ versus: 'Versus', winners: 'Winners' }"
+            @update:model-value="gen.setMode"
+          />
+          <CardgenToggle
+            :model-value="gen.teamSize.value"
+            :options="['singles', 'duos']"
+            :labels="{ singles: 'Singles', duos: 'Duos' }"
+            @update:model-value="gen.setTeamSize"
+          />
+        </div>
+        <p class="max-w-96 text-center text-xs leading-relaxed text-muted">
           {{ gen.mode.value === 'winners'
             ? 'One podium image, first place largest.'
             : 'Build as many matchups as you like, then download them together.' }}
@@ -129,7 +136,7 @@ function onDrop(event) {
       <button
         type="button"
         :disabled="!gen.canAdvance.value"
-        class="h-11 w-40 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        class="min-h-11 min-w-40 px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         :class="gen.canAdvance.value
           ? 'bg-accent text-canvas hover:opacity-90'
           : 'cursor-not-allowed bg-surface text-muted'"
