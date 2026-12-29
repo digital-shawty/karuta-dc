@@ -45,7 +45,7 @@ runner is configured.
 | `npm run dev` | Dev server, localhost:3000 |
 | `npm run generate` | Static build to `.output/public` (`dist` links to it) |
 | `npm run check:cardgen` | The only automated checks. Run after touching `app/utils/cardgen/`, the frame data or the marks. |
-| `npm run build:frames` | Regenerates the frame library. **macOS only** (uses `sips`) |
+| `npm run build:frames` | Regenerates the frame library. Needs Python 3, and `ffmpeg` on the PATH except on macOS. About 30 s |
 | `npm run build:vs` | Regenerates `vs-default.svg` |
 
 **Deployment:** every push to `main` runs `.github/workflows/deploy.yml`:
@@ -90,9 +90,9 @@ app/
     images.ts              asset loading, URL release, public paths
     export.ts              PNG/zip output, save dialog, file names
   assets/cardgen/
-    frames/                468 template JPGs, build input only (463 unique)
+    frames/                488 template JPGs, build input only (483 unique)
     marks/                 VS and rank SVGs
-    test-cards/            10 real cards; frames.json gives each one's frame
+    test-cards/            12 real cards; frames.json gives each one's frame
 public/
   card-frame-masks/<id>.png   GENERATED plate outlines, fetched per match
   card-frame-prints.png       GENERATED ~600 KB matching sprite
@@ -240,7 +240,9 @@ an ordinary download.
   not create a `public/` folder with the same name as a route; it shadows the
   page.
 - **Add a frame:** put `frame-<name>.jpg` in `assets/cardgen/frames/`, run
-  `build:frames` on macOS, commit the three generated outputs, run the checks.
+  `build:frames`, look at the new mask over its template (the finder can pick
+  the wrong patch and still score well; fix it in `BY_HAND` in
+  `build-frames.py`), commit the three generated outputs, run the checks.
 - **Add a test card:** put the PNG in `test-cards/` and its frame in
   `frames.json`.
 - **Change a layout:** edit the constants in `presets.ts` and the expected
@@ -248,8 +250,8 @@ an ordinary download.
 
 ## Known issues
 
-- **An unrecognised frame can still leave a code uncovered.** Tested on the 10
-  test cards with frame matching bypassed, scan plus OCR fully missed 2 of 20
+- **An unrecognised frame can still leave a code uncovered.** Tested on the first
+  10 test cards with frame matching bypassed, scan plus OCR fully missed 2 of 20
   plates, where the scan boxed the wrong thing and the text was not read. The
   edit modal warns in red unless both ends were read. The real fix for a given
   card is to add its frame template.

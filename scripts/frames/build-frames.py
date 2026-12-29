@@ -16,12 +16,16 @@ real card is compared against to find its frame. It records lightness only:
 the bot dyes frames, so a card's colours say nothing about which frame it has,
 but the pattern of light and dark in the border survives the dye.
 
-macOS only: JPEG decoding is handed to `sips`, which saves pulling an image
-library into a project that otherwise needs none.
+JPEG decoding is handed to `sips` on macOS and to `ffmpeg`, which must be on
+the PATH, everywhere else. That saves pulling an image library into a project
+that otherwise needs none.
 """
 
 import collections
+import concurrent.futures
+import functools
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -38,8 +42,11 @@ SPRITE = ROOT / 'public' / 'card-frame-prints.png'
 def read_bmp(path, cache):
     bmp = cache / (path.stem + '.bmp')
     if not bmp.exists():
-        subprocess.run(['sips', '-s', 'format', 'bmp', str(path), '--out', str(bmp)],
-                       check=True, capture_output=True)
+        if shutil.which('sips'):
+            command = ['sips', '-s', 'format', 'bmp', str(path), '--out', str(bmp)]
+        else:
+            command = ['ffmpeg', '-v', 'error', '-y', '-i', str(path), '-pix_fmt', 'bgr24', str(bmp)]
+        subprocess.run(command, check=True, capture_output=True)
     d = bmp.read_bytes()
     off = struct.unpack('<I', d[10:14])[0]
     w, h = struct.unpack('<ii', d[18:26])
@@ -98,6 +105,26 @@ PALE = 0.15
 # above that grey's luma, and before background was excluded they ran a
 # plate into the margin, or found one there that did not exist.
 BACKGROUND = 30
+# A glossy plate fades from near black to dark grey, and a strict threshold can
+# stop partway down the fade, leaving half the code uncovered. If one of the
+# next SHADED_STEPS thresholds finds the same bar, its ends within SHADED_ENDS
+# of the width, but at least SHADED_GROWTH times as tall, the first was only
+# part of it. Smaller growth is the plate's bevel, which is left showing.
+SHADED_STEPS, SHADED_ENDS, SHADED_GROWTH = 2, 0.03, 1.4
+
+# Plates the finder gets wrong, set by eye: a box in template pixels, and the
+# lightness at or under which a pixel in it is plate. 255 takes the whole box.
+# These have a patch that looks more like a plate than their plate does, and
+# the confidence score does not give them away. After adding a frame, look at
+# its mask over its template, and list it here if the mask misses.
+BY_HAND = {
+    'classroom': (((62, 26, 109, 23), 255), ((201, 523, 92, 23), 255)),
+    'constellations': (((75, 8, 135, 28), 20), ((160, 537, 147, 26), 20)),
+    'magicalgirl': (None, ((205, 525, 90, 21), 255)),
+    'poolside': (None, ((195, 520, 110, 22), 255)),
+    'prototype': (((31, 15, 147, 18), 16), ((203, 537, 147, 19), 16)),
+    'treefrog': (((35, 14, 150, 38), 30), ((196, 518, 150, 38), 30)),
+}
 
 def background_colour(pixel, w, h):
     """The grey the template is rendered on.
@@ -179,6 +206,26 @@ def best_in_band(rows, w, h, thresh, which, light):
     scored = [s for s in scored if s[0] is not None]
     return min(scored, key=lambda s: s[0]) if scored else None
 
+def whole_plate(plate, d, off, w, h, stride, topdown):
+    """The plate at its full height, if it was cut short partway down a fade."""
+    box, thresh, light, cutout = plate
+    if light or cutout:
+        return plate
+    x, y, bw, bh = box
+    which, y0, y1 = ('top', 0, int(h * 0.20)) if y < h / 2 else ('bottom', int(h * 0.80), h)
+    grey = background_colour(pixel_reader(d, off, w, h, stride, topdown), w, h)
+    rows = [(yy, row_luma(d, off, w, stride, topdown, h, yy),
+             row_background(d, off, w, stride, topdown, h, yy, grey)) for yy in range(y0, y1)]
+    at = DARK_THRESHOLDS.index(thresh) + 1
+    for looser in DARK_THRESHOLDS[at:at + SHADED_STEPS]:
+        for whole in boxes_in(rows, w, looser, int(w * 0.14), int(w * 0.52), max(3, int(h * 0.020)), light):
+            wx, wy, ww, wh = whole
+            if (wy <= y and wy + wh >= y + bh and wh >= bh * SHADED_GROWTH
+                    and abs(wx - x) <= w * SHADED_ENDS and abs(wx + ww - x - bw) <= w * SHADED_ENDS
+                    and shape_score(whole, w, h, which) is not None):
+                return whole, looser, light, cutout
+    return plate
+
 def find_plates(d, off, w, h, stride, topdown):
     """Top and bottom may use different thresholds: some frames put the code on
     a dark plaque and the numbers on a pale one.
@@ -210,11 +257,17 @@ def find_plates(d, off, w, h, stride, topdown):
     for ts, top in options['top']:
         for bs, bottom in options['bottom']:
             # Plates almost always match each other in size; prefer pairs that do.
-            agree = abs(top[0][3] - bottom[0][3]) / h * 4 + abs(top[0][2] - bottom[0][2]) / w
+            # Width counts for more than its share: cosmicwhirlwind's numbers
+            # plate lost to a patch of dark sky beside it until it did.
+            agree = abs(top[0][3] - bottom[0][3]) / h * 4 + abs(top[0][2] - bottom[0][2]) / w * 1.6
             total = ts + bs + agree
             if best is None or total < best[0]:
                 best = (total, top, bottom)
-    return best
+    if best is None:
+        return None
+    total, top, bottom = best
+    return (total, whole_plate(top, d, off, w, h, stride, topdown),
+            whole_plate(bottom, d, off, w, h, stride, topdown))
 
 # ----------------------------------------------------------- border pictures
 #
@@ -548,6 +601,24 @@ def write_sprite(path, prints, weights):
 
 # -------------------------------------------------------------------- main
 
+def measure(path, cache):
+    """Everything one template contributes, or None if it has no plates.
+
+    Separate from main so the templates can be shared out across processes.
+    """
+    d, off, w, h, stride, topdown = read_bmp(path, cache)
+    found = find_plates(d, off, w, h, stride, topdown)
+    if not found:
+        return None
+    score, top, bottom = found
+    # Set as cut-outs, so that background showing in the box still counts.
+    by_hand = BY_HAND.get(path.stem.removeprefix('frame-'), (None, None))
+    top, bottom = ((*fixed, False, True) if fixed else plate
+                   for fixed, plate in zip(by_hand, (top, bottom)))
+    pixel = pixel_reader(d, off, w, h, stride, topdown)
+    alpha = plate_mask(pixel, w, h, (top, bottom))
+    return w, h, score, top, bottom, thumbnail(d, off, w, h, stride, topdown), alpha
+
 def main():
     files = sorted((p for p in FRAMES.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png')),
                    # A second upload of the same frame arrives as "name(1)".
@@ -555,29 +626,27 @@ def main():
                    key=lambda p: ('(' in p.stem, p.stem))
     if not files:
         sys.exit(f'no frames found in {FRAMES}')
-
-    MASKS.mkdir(parents=True, exist_ok=True)
-    for stale in MASKS.glob('*.png'):
-        stale.unlink()
+    if not shutil.which('sips') and not shutil.which('ffmpeg'):
+        sys.exit('ffmpeg is needed to read the templates: install it and put it on the PATH')
 
     kept, skipped, duplicates, thin, leaked, cutouts = [], [], [], [], [], []
-    with tempfile.TemporaryDirectory() as tmp:
-        cache = pathlib.Path(tmp)
-        for n, path in enumerate(files, 1):
-            d, off, w, h, stride, topdown = read_bmp(path, cache)
-            found = find_plates(d, off, w, h, stride, topdown)
+    with (tempfile.TemporaryDirectory() as tmp,
+          concurrent.futures.ProcessPoolExecutor() as pool):
+        # Results come back in the order of files, so the output is the same
+        # however the work was shared out.
+        measured = pool.map(functools.partial(measure, cache=pathlib.Path(tmp)), files, chunksize=4)
+        for n, (path, found) in enumerate(zip(files, measured), 1):
             if not found:
                 skipped.append(path.stem)
                 continue
 
-            score, top, bottom = found
+            w, h, score, top, bottom, (light, weight, leak), alpha = found
             name = path.stem.removeprefix('frame-')
 
             def per_mille(box):
                 return [round(v * 1000) for v in (box[0] / w, box[1] / h, box[2] / w, box[3] / h)]
 
             plates = per_mille(top[0]) + [int(top[2])] + per_mille(bottom[0]) + [int(bottom[2])]
-            light, weight, leak = thumbnail(d, off, w, h, stride, topdown)
             if leak:
                 leaked.append(name)
 
@@ -590,13 +659,20 @@ def main():
             if sum(weight[i] for i in RING) < len(RING) * 255 * 0.05:
                 thin.append(name)
 
-            pixel = pixel_reader(d, off, w, h, stride, topdown)
-            write_mask_png(MASKS / f'{name}.png', w, h, plate_mask(pixel, w, h, (top, bottom)))
             if top[3] or bottom[3]:
                 cutouts.append(name)
-            kept.append({'name': name, 'plates': plates, 'score': score, 'light': light, 'weight': weight})
+            kept.append({'name': name, 'plates': plates, 'score': score, 'light': light, 'weight': weight,
+                         'mask': (w, h, alpha)})
             if n % 100 == 0:
                 print(f'  {n}/{len(files)}', flush=True)
+
+    # Only cleared once everything has been measured, so a failed run leaves
+    # the library as it was.
+    MASKS.mkdir(parents=True, exist_ok=True)
+    for stale in MASKS.glob('*.png'):
+        stale.unlink()
+    for k in kept:
+        write_mask_png(MASKS / f"{k['name']}.png", *k['mask'])
 
     sprite_w, sprite_h = write_sprite(SPRITE, [k['light'] for k in kept], [k['weight'] for k in kept])
 
@@ -631,10 +707,11 @@ def main():
         '// frame i\'s ring, row N + i is how much of each ring cell is border.\n'
         '\n'
         f'export const FRAME_PRINT = {{ w: {PRINT_W}, h: {PRINT_H}, ringX: {RING_X}, ringY: {RING_Y}, '
-        f'url: \'/{SPRITE.relative_to(ROOT / "public")}\' }} as const\n'
+        f'url: \'/{SPRITE.relative_to(ROOT / "public").as_posix()}\' }} as const\n'
         '\n'
     )
-    TARGET.write_text(header + 'export const FRAME_DATA = `' + body + '`\n')
+    TARGET.write_text(header + 'export const FRAME_DATA = `' + body + '`\n',
+                      encoding='utf-8', newline='\n')
 
     size = sum(f.stat().st_size for f in MASKS.glob('*.png'))
     print(f'\n{len(rows)} frames written to {TARGET.relative_to(ROOT)}')

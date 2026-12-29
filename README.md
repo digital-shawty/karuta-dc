@@ -81,7 +81,7 @@ app/
   composables/          useCardgen, which holds all of its state
   utils/cardgen/        the maths: layouts, frame matching, detection, drawing
   assets/cardgen/
-    frames/             468 frame templates, read only by npm run build:frames
+    frames/             488 frame templates, read only by npm run build:frames
     marks/              the VS and 1st/2nd/3rd art, as SVG paths
     test-cards/         real cards the frame matcher is checked against
 public/

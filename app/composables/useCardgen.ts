@@ -102,7 +102,7 @@ function createStore() {
     toast.value = ''
   }
 
-  const OWNERS_CLASH = 'Some cards with the same owner still face each other: they could not all be kept apart'
+  const OWNERS_CLASH = 'Some cards with the same owner are against each other'
   const NOT_AN_IMAGE = `Please insert valid image file (${IMAGE_FORMATS})`
 
   /**

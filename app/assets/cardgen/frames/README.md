@@ -16,7 +16,7 @@ Drop the new templates in here, named `frame-<name>.jpg`, then run:
 
     npm run build:frames
 
-That takes a minute or two and rewrites three things, all of which should be
+That takes under a minute and rewrites three things, all of which should be
 committed:
 
 - `app/utils/cardgen/frame-data.ts`, holding each frame's plate positions
@@ -28,8 +28,14 @@ committed:
 A frame uploaded twice arrives as `frame-<name>(1).jpg`. The build keeps one
 copy under the clean name and says which it dropped.
 
-The script needs macOS, because it hands JPEG decoding to `sips` rather than
-pulling an image library into a project that otherwise needs none.
+Then look at each new mask over its template. The finder can settle on a patch
+of artwork that looks more like a plate than the plate does, and its confidence
+score does not give that away. If a mask misses, set the plate by hand in
+`BY_HAND` in `scripts/frames/build-frames.py` and build again.
+
+The script needs Python 3. JPEG decoding is handed to `sips` on macOS and to
+`ffmpeg`, which must be on the PATH, everywhere else, rather than pulling an
+image library into a project that otherwise needs none.
 
 ## How a card finds its frame
 
@@ -73,6 +79,13 @@ against. Run `npm run check:cardgen` after changing any of it.
 Nothing breaks. A card that matches nothing falls back to finding the dark bars
 by scanning, then to reading the text, and the boxes can always be nudged by
 hand. Adding the template just makes it exact.
+
+## Glossy plates
+
+A few plates fade from near black to dark grey (ninjutsu is the clearest). A
+strict threshold stops partway down the fade, which once left half the code
+showing. So when a slightly looser threshold finds the same bar at the same
+width but much taller, the build takes the taller one.
 
 ## Plates that are not plaques
 
